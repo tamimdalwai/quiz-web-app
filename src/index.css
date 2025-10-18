@@ -1,0 +1,14 @@
+@import "tailwindcss";
+
+/* Define custom colors using @theme */
+@theme {
+  --color-primary: #1d4ed8;
+  --color-secondary: #f59e0b;
+  --color-accent: #10b981;
+  --color-neutral: #6b7280;
+  --color-background: #f3f4f6;
+}
+
+*:not(input):not(textarea):not([contenteditable="true"]) {
+  caret-color: transparent;
+}
