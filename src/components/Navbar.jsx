@@ -1,4 +1,4 @@
-import React, { useState } from "react";
+import  { useState } from "react";
 import { NavLink, useNavigate } from "react-router-dom";
 import { useUser } from "../contexts/UserContext";
 import { FaUserCircle } from "react-icons/fa";
@@ -8,6 +8,7 @@ export default function Navbar() {
   const navigate = useNavigate();
   const [isOpen, setIsOpen] = useState(false);
   const [profileOpen, setProfileOpen] = useState(false);
+  const token = localStorage.getItem("accessToken");
 
   const handleLogout = () => {
     logout();
@@ -30,7 +31,7 @@ export default function Navbar() {
 
         {/* Desktop Menu */}
         <ul className="hidden md:flex space-x-6 font-semibold items-center">
-          {!user?.isLoggedIn && (
+          {!user?.isLoggedIn && !token && (
             <>
               <li>
                 <NavLink to="/" className={linkClasses}>
@@ -60,7 +61,7 @@ export default function Navbar() {
             </>
           )}
 
-          {user?.isLoggedIn && (
+          {user?.isLoggedIn && token && (
             <>
               <li>
                 <NavLink to="/dashboard" className={linkClasses}>
@@ -82,9 +83,9 @@ export default function Navbar() {
                   onClick={() => setProfileOpen(!profileOpen)}
                   className="flex items-center focus:outline-none"
                 >
-                  {user.image ? (
+                  {user.profilePictureBase64 ? (
                     <img
-                      src={user.image}
+                      src={`data:image/jpeg;base64,${user.profilePictureBase64}`}
                       alt="Profile"
                       className="w-14 border-4 border-gray-500 h-14 rounded-full object-cover"
                     />
@@ -236,9 +237,9 @@ export default function Navbar() {
                   className="flex items-center space-x-2"
                   onClick={() => setIsOpen(false)}
                 >
-                  {user.image ? (
+                  {user.profilePictureBase64 ? (
                     <img
-                      src={user.image}
+                      src={`data:image/jpeg;base64,${user.profilePictureBase64}`}
                       alt="Profile"
                       className="w-12 h-12 rounded-full border-3 border-gray-500 object-cover"
                     />

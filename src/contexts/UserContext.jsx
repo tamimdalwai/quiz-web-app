@@ -1,54 +1,60 @@
-// src/contexts/UserContext.jsx
-import React, { createContext, useState, useContext } from "react";
+import React, { createContext, useState, useContext, useEffect } from "react";
+import { fetchMe } from "../lib/api";
 
 const UserContext = createContext(null);
 
 export function UserProvider({ children }) {
   const [user, setUser] = useState(() => {
-    const savedUser = localStorage.getItem("quizUser");
-    return savedUser ? JSON.parse(savedUser) : null;
+    const saved = localStorage.getItem("quizUser");
+    if (saved) {
+      const parsed = JSON.parse(saved);
+      return { ...parsed, image: parsed.image || "" };
+    }
+    return null;
   });
 
-  const login = ({ usernameOrEmail, role }) => {
-    // Mock user data based on role
-    let userData = {
-      name:
-        usernameOrEmail === "admin@quiz.com"
-          ? "Admin User"
-          : usernameOrEmail === "teacher@quiz.com"
-          ? "Teacher User"
-          : "Student User",
-      email: usernameOrEmail,
-      role:
-        role ||
-        (usernameOrEmail === "admin@quiz.com"
-          ? "admin"
-          : usernameOrEmail === "teacher@quiz.com"
-          ? "teacher"
-          : "student"),
+  const login = (userData) => {
+    console.log("login");
+    console.log(userData);
+    const normalized = {
+      ...userData,
+      role: userData.role.toLowerCase(),
       isLoggedIn: true,
     };
-
-    if (userData.role === "student") {
-      userData.classOrDepartment = "Class 10";
-    } else {
-      userData.classOrDepartment = "Computer Science Dept";
-    }
-
-    setUser(userData);
-    localStorage.setItem("quizUser", JSON.stringify(userData));
+    setUser(normalized);
+    localStorage.setItem("quizUser", JSON.stringify(normalized));
   };
 
   const logout = () => {
     setUser(null);
     localStorage.removeItem("quizUser");
+    localStorage.removeItem("accessToken");
+    window.location.href = "/login";
   };
 
   const updateUser = (updatedData) => {
-    const newUserData = { ...user, ...updatedData };
-    setUser(newUserData);
-    localStorage.setItem("quizUser", JSON.stringify(newUserData));
+    const newUser = {
+      ...user,
+      ...updatedData,
+      image: updatedData.image || user?.image || "",
+    };
+    setUser(newUser);
+    localStorage.setItem("quizUser", JSON.stringify(newUser));
   };
+
+  // Rehydrate from token
+  useEffect(() => {
+    const token = localStorage.getItem("accessToken");
+    if (token && !user) {
+      fetchMe()
+        .then((me) => {
+          console.log("me")
+          console.log(me)
+          login(me);
+        })
+        .catch(() => logout());
+    }
+  }, []);
 
   return (
     <UserContext.Provider value={{ user, login, logout, updateUser }}>

@@ -1,15 +1,12 @@
+// src/components/PrivateRoute.jsx
 import React from "react";
 import { Navigate, useLocation } from "react-router-dom";
-import { useUser } from "../contexts/UserContext";
 
 export default function PrivateRoute({ children }) {
-  const { user } = useUser();
+  const token = localStorage.getItem("accessToken");
   const location = useLocation();
-
-  if (!user?.isLoggedIn) {
-    // Redirect unauthenticated user to login page
+  if (!token) {
     return <Navigate to="/login" state={{ from: location }} replace />;
   }
-
   return children;
 }

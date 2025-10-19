@@ -1,44 +1,29 @@
-import React, { useState, useEffect } from "react";
+import React, { useState } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
 import toast, { Toaster } from "react-hot-toast";
+import { loginUser } from "../lib/auth";
 import { useUser } from "../contexts/UserContext";
+import { fetchMe } from "../lib/api";
 
 export default function LoginPage() {
-  const [formData, setFormData] = useState({
-    usernameOrEmail: "",
-    password: "",
-  });
+  const [formData, setFormData] = useState({ email: "", password: "" });
   const [errors, setErrors] = useState({});
   const [loading, setLoading] = useState(false);
-  const { user, login } = useUser();
   const navigate = useNavigate();
   const location = useLocation();
-
   const from = location.state?.from?.pathname || "/dashboard";
-
-  // Redirect if already logged in
-  useEffect(() => {
-    if (user?.isLoggedIn) {
-      navigate(from, { replace: true });
-    }
-  }, [user, navigate, from]);
+  const { login } = useUser();
 
   function validate() {
     const newErrors = {};
-    if (!formData.usernameOrEmail.trim())
-      newErrors.usernameOrEmail = "Required";
+    if (!formData.email.trim()) newErrors.email = "Required";
     if (!formData.password) newErrors.password = "Required";
     return newErrors;
   }
 
-  function handleChange(e) {
-    setFormData({ ...formData, [e.target.name]: e.target.value });
-    setErrors({ ...errors, [e.target.name]: "" });
-  }
-
-  // Add this to your existing LoginPage.jsx handleSubmit function
-  function handleSubmit(e) {
+  async function handleSubmit(e) {
     e.preventDefault();
+
     const validationErrors = validate();
     if (Object.keys(validationErrors).length) {
       setErrors(validationErrors);
@@ -47,20 +32,41 @@ export default function LoginPage() {
     }
 
     setLoading(true);
-
-    // Determine role based on email (for demo purposes)
-    let role = "student";
-    if (formData.usernameOrEmail === "admin@quiz.com") role = "admin";
-    else if (formData.usernameOrEmail === "teacher@quiz.com") role = "teacher";
-
-    setTimeout(() => {
-      login({
-        usernameOrEmail: formData.usernameOrEmail,
-        role: role,
+    try {
+      // 1️⃣ Login and get JWT token
+      const { accessToken } = await loginUser({
+        email: formData.email,
+        password: formData.password,
       });
+      localStorage.setItem("accessToken", accessToken);
+
+      // 2️⃣ Fetch full user details
+      const me = await fetchMe();
+
+      // 3️⃣ Save full user object in context (name, email, role, etc.)
+      login({
+        name: me.name,
+        email: me.email,
+        role: me.role.toLowerCase(),
+        studentClass: me.studentClass,
+        department: me.department,
+        isLoggedIn: true,
+        profilePictureBase64: me.profilePictureBase64,
+      });
+
       toast.success("Login successful!");
+      navigate(from, { replace: true });
+    } catch (err) {
+      const msg = err?.response?.data?.error || "Invalid credentials";
+      toast.error(msg);
+    } finally {
       setLoading(false);
-    }, 1200);
+    }
+  }
+
+  function handleChange(e) {
+    setFormData({ ...formData, [e.target.name]: e.target.value });
+    setErrors({ ...errors, [e.target.name]: "" });
   }
 
   return (
@@ -71,22 +77,22 @@ export default function LoginPage() {
       </h2>
 
       <form onSubmit={handleSubmit} noValidate>
-        <label className="block mb-2 font-semibold" htmlFor="usernameOrEmail">
-          Username or Email
+        <label className="block mb-2 font-semibold" htmlFor="email">
+          Email
         </label>
         <input
           type="text"
-          id="usernameOrEmail"
-          name="usernameOrEmail"
-          value={formData.usernameOrEmail}
+          id="email"
+          name="email"
+          value={formData.email}
           onChange={handleChange}
-          placeholder="Enter username or email"
+          placeholder="Enter email"
           className={`w-full p-3 border rounded mb-2 ${
-            errors.usernameOrEmail ? "border-red-500" : "border-gray-300"
+            errors.email ? "border-red-500" : "border-gray-300"
           }`}
         />
-        {errors.usernameOrEmail && (
-          <p className="text-red-500 text-sm mb-3">{errors.usernameOrEmail}</p>
+        {errors.email && (
+          <p className="text-red-500 text-sm mb-3">{errors.email}</p>
         )}
 
         <label className="block mb-2 font-semibold" htmlFor="password">

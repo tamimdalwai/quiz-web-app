@@ -16,6 +16,7 @@ import QuizPage from "../pages/QuizPage";
 import ResultPage from "../pages/ResultPage";
 import LeaderboardPage from "../pages/LeaderboardPage";
 import ProfilePage from "../pages/ProfilePage";
+import RoleRoute from "../components/RoleRoute";
 
 export default function AppRoutes() {
   return (
@@ -43,6 +44,23 @@ export default function AppRoutes() {
         >
           <Route path="/dashboard" element={<DashboardPage />} />
           <Route path="/quiz/:quizId" element={<QuizPage />} />
+          <Route
+            path="/manage/quizzes"
+            element={
+              <RoleRoute allowed={["teacher", "admin"]}>
+                <DashboardPage />
+              </RoleRoute>
+            }
+          />
+
+          <Route
+            path="/admin/users"
+            element={
+              <RoleRoute allowed={["admin"]}>
+                <ProfilePage />
+              </RoleRoute>
+            }
+          />
           <Route path="/result" element={<ResultPage />} />
           <Route path="/leaderboard" element={<LeaderboardPage />} />
           <Route path="/profile" element={<ProfilePage />} />

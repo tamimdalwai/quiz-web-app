@@ -1,61 +1,128 @@
-import React, { useState } from "react";
-import { dummyUser, quizHistory } from "../data/dummyData";
+// src/pages/ProfilePage.jsx
+import React, { useEffect, useState } from "react";
 import { useUser } from "../contexts/UserContext";
 import { FaCamera } from "react-icons/fa";
+import { fetchMe, updateProfile, uploadProfileImage } from "../lib/api";
+import { quizHistory } from "../data/dummyData";
 
 export default function ProfilePage() {
   const { user, updateUser } = useUser();
-  const profile = user || dummyUser;
 
   const [editing, setEditing] = useState(false);
   const [formData, setFormData] = useState({
-    name: profile.name,
-    email: profile.email,
-    classOrDepartment: profile.classOrDepartment,
-    image: profile.image || "",
+    name: user?.name || "",
+    email: user?.email || "",
+    classOrDepartment:
+      (user?.role || "").toLowerCase() === "student"
+        ? user?.studentClass || ""
+        : user?.department || "",
+    image: user?.profilePictureBase64 || "",
   });
 
+  // Fetch profile on first load or when context is empty
+  useEffect(() => {
+    let ignore = false;
+    async function loadProfile() {
+      try {
+        const data = await fetchMe(); // { id, name, email, role, studentClass, department, profilePictureBase64 }
+        if (!ignore) {
+          // Normalize role to lowercase for UI logic
+          updateUser({
+            ...data,
+            role: data.role?.toLowerCase?.(),
+          });
+          setFormData({
+            name: data.name || "",
+            email: data.email || "",
+            classOrDepartment:
+              (data.role === "STUDENT" || data.role === "student")
+                ? data.studentClass || ""
+                : data.department || "",
+            image: data.profilePictureBase64 || "",
+          });
+        }
+      } catch (err) {
+        console.error("Failed to fetch profile", err);
+      }
+    }
+    if (!user) loadProfile();
+    return () => {
+      ignore = true;
+    };
+  }, [updateUser, user]);
+
+  const isStudent = (user?.role || "").toLowerCase() === "student";
+
   const handleChange = (e) => {
-    setFormData({ ...formData, [e.target.name]: e.target.value });
+    setFormData((prev) => ({ ...prev, [e.target.name]: e.target.value || "" }));
   };
 
-  const handleImageChange = (e) => {
-    const file = e.target.files[0];
-    if (file) {
-      const reader = new FileReader();
-      reader.onload = () => {
-        setFormData((prev) => ({ ...prev, image: reader.result }));
-        updateUser({ ...profile, image: reader.result }); // update context
-      };
-      reader.readAsDataURL(file);
+  const handleImageChange = async (e) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    try {
+      const updated = await uploadProfileImage(file);
+      updateUser({
+        ...updated,
+        role: updated.role?.toLowerCase?.(),
+      });
+      setFormData((prev) => ({
+        ...prev,
+        image: updated.profilePictureBase64 || "",
+      }));
+    } catch (err) {
+      console.error("Image upload failed:", err);
     }
   };
 
-  const handleSave = () => {
-    updateUser({ ...profile, ...formData }); // save updated info to context
-    setEditing(false);
+  const handleSave = async () => {
+    try {
+      // Build a plain object; FormData is constructed inside api.updateProfile
+      const payload = {
+        name: formData.name,
+        email: formData.email,
+        ...(isStudent
+          ? { studentClass: formData.classOrDepartment }
+          : { department: formData.classOrDepartment }),
+      };
+      const updated = await updateProfile(payload);
+      updateUser({
+        ...updated,
+        role: updated.role?.toLowerCase?.(),
+      });
+      setFormData({
+        name: updated.name || "",
+        email: updated.email || "",
+        classOrDepartment:
+          (updated.role === "STUDENT" || updated.role === "student")
+            ? updated.studentClass || ""
+            : updated.department || "",
+        image: updated.profilePictureBase64 || "",
+      });
+      setEditing(false);
+    } catch (err) {
+      console.error("Failed to update profile:", err);
+    }
   };
 
-  const getInitials = (name) => {
-    return name
+  const getInitials = (name) =>
+    name
       ? name
           .split(" ")
           .map((n) => n[0])
           .join("")
           .toUpperCase()
       : "?";
-  };
 
   return (
     <div className="max-w-4xl mx-auto bg-white rounded-lg shadow-md p-8 mt-8">
       <h1 className="text-3xl font-bold mb-6">Profile</h1>
 
-      {/* Profile Picture */}
       <div className="mb-6 border-b pb-6 flex items-center space-x-6">
         <div className="relative w-28 h-28 rounded-full overflow-hidden border border-gray-300 flex items-center justify-center bg-gray-100">
           {formData.image ? (
             <img
-              src={formData.image}
+              src={`data:image/jpeg;base64,${formData.image}`}
               alt={formData.name}
               className="w-full h-full object-cover"
             />
@@ -74,6 +141,7 @@ export default function ProfilePage() {
             />
           </label>
         </div>
+
         {!editing && (
           <button
             onClick={() => setEditing(true)}
@@ -93,33 +161,36 @@ export default function ProfilePage() {
               <input
                 type="text"
                 name="name"
-                value={formData.name}
+                value={formData.name || ""}
                 onChange={handleChange}
                 className="w-full p-2 border rounded"
               />
             </div>
+
             <div>
               <label className="block font-semibold mb-1">Email</label>
               <input
                 type="email"
                 name="email"
-                value={formData.email}
+                value={formData.email || ""}
                 onChange={handleChange}
                 className="w-full p-2 border rounded"
               />
             </div>
+
             <div>
               <label className="block font-semibold mb-1">
-                {profile.role === "student" ? "Class" : "Department"}
+                {isStudent ? "Class" : "Department"}
               </label>
               <input
                 type="text"
                 name="classOrDepartment"
-                value={formData.classOrDepartment}
+                value={formData.classOrDepartment || ""}
                 onChange={handleChange}
                 className="w-full p-2 border rounded"
               />
             </div>
+
             <div className="flex space-x-4 mt-4">
               <button
                 onClick={handleSave}
@@ -138,22 +209,19 @@ export default function ProfilePage() {
         ) : (
           <>
             <p>
-              <strong>Name:</strong> {formData.name}
+              <strong>Name:</strong> {formData.name || "-"}
             </p>
             <p>
-              <strong>Email:</strong> {formData.email}
+              <strong>Email:</strong> {formData.email || "-"}
             </p>
             <p>
-              <strong>
-                {profile.role === "student" ? "Class" : "Department"}:
-              </strong>{" "}
-              {formData.classOrDepartment}
+              <strong>{isStudent ? "Class" : "Department"}:</strong>{" "}
+              {formData.classOrDepartment || "-"}
             </p>
           </>
         )}
       </div>
 
-      {/* Quiz History */}
       {/* Quiz History */}
       <div className="mt-8">
         <h2 className="text-xl font-semibold mb-4">Quiz History</h2>

@@ -1,17 +1,20 @@
 // src/components/RoleRoute.jsx
 import React from "react";
-import { Navigate } from "react-router-dom";
+import { Navigate, useLocation } from "react-router-dom";
 import { useUser } from "../contexts/UserContext";
 
-export default function RoleRoute({ children, allowedRoles }) {
+export default function RoleRoute({ children, allowed = [] }) {
   const { user } = useUser();
+  const location = useLocation();
 
-  if (!user?.isLoggedIn) {
-    return <Navigate to="/login" replace />;
+  const token = localStorage.getItem("accessToken");
+  if (!token) {
+    return <Navigate to="/login" state={{ from: location }} replace />;
   }
 
-  if (allowedRoles && !allowedRoles.includes(user.role)) {
-    return <Navigate to="/dashboard" replace />; // Redirect to their own dashboard
+  const role = user?.role; // "student" | "teacher" | "admin"
+  if (!role || (allowed.length && !allowed.includes(role))) {
+    return <Navigate to="/dashboard" replace />;
   }
 
   return children;

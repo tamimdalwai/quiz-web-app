@@ -1,18 +1,24 @@
 import React, { useState } from "react";
 import toast, { Toaster } from "react-hot-toast";
-import { useNavigate, Link } from "react-router-dom";
-import Navbar from "../components/Navbar";
+import { useNavigate } from "react-router-dom";
+import { registerUser, loginUser } from "../lib/auth";
+import { useUser } from "../contexts/UserContext";
+import { fetchMe } from "../lib/api";
 
 export default function RegisterPage() {
+  const navigate = useNavigate();
+  const { login } = useUser();
+
   const [formData, setFormData] = useState({
     role: "student",
     name: "",
     email: "",
     password: "",
-    classOrDept: "",
+    studentClass: "",
+    department: "",
   });
+
   const [errors, setErrors] = useState({});
-  const navigate = useNavigate();
 
   function validate() {
     const newErrors = {};
@@ -23,81 +29,96 @@ export default function RegisterPage() {
     if (!formData.password) newErrors.password = "Password is required";
     else if (formData.password.length < 8)
       newErrors.password = "Password must be at least 8 characters";
-    if (!formData.classOrDept.trim())
-      newErrors.classOrDept =
-        formData.role === "student"
-          ? "Class is required"
-          : "Department is required";
+    if (formData.role === "student" && !formData.studentClass.trim())
+      newErrors.studentClass = "Class name is required";
+    if (formData.role === "teacher" && !formData.department.trim())
+      newErrors.department = "Department name is required";
     return newErrors;
   }
 
-  function handleSubmit(e) {
+  async function handleSubmit(e) {
     e.preventDefault();
+
     const validationErrors = validate();
     if (Object.keys(validationErrors).length) {
       setErrors(validationErrors);
-      toast.error("Please correct all highlighted fields ❌", {
-        duration: 3000,
-      });
+      toast.error("Please correct all highlighted fields ❌");
       return;
     }
 
-    toast.success(`Registered ${formData.role}: ${formData.name}`, {
-      duration: 3000,
-    });
-    setFormData({
-      role: "student",
-      name: "",
-      email: "",
-      password: "",
-      classOrDept: "",
-    });
+    try {
+      const userRole = formData.role.toUpperCase();
 
-    // Optionally redirect to login after registration
-    setTimeout(() => navigate("/login"), 1200);
+      // 1️⃣ Register user
+      await registerUser({
+        name: formData.name,
+        email: formData.email,
+        password: formData.password,
+        role: userRole,
+        studentClass:
+          userRole === "STUDENT" ? formData.studentClass : undefined,
+        department: userRole === "TEACHER" ? formData.department : undefined,
+      });
+
+      // 2️⃣ Auto-login after registration (optional, improves UX)
+      const { accessToken } = await loginUser({
+        email: formData.email,
+        password: formData.password,
+      });
+      localStorage.setItem("accessToken", accessToken);
+
+      const me = await fetchMe();
+      login({
+        name: me.name,
+        email: me.email,
+        role: me.role.toLowerCase(),
+        studentClass: me.studentClass,
+        department: me.department,
+        isLoggedIn: true,
+      });
+
+      toast.success("Registration successful! Redirecting to dashboard...");
+      navigate("/dashboard");
+    } catch (err) {
+      const msg = err?.response?.data?.error || "Registration failed";
+      toast.error(msg);
+    }
   }
 
   function handleChange(e) {
-    setFormData({ ...formData, [e.target.name]: e.target.value });
-    setErrors({ ...errors, [e.target.name]: "" });
+    const { name, value } = e.target;
+    setFormData((prev) => ({ ...prev, [name]: value }));
+    setErrors((prev) => ({ ...prev, [name]: "" }));
   }
 
   return (
     <div className="bg-background min-h-screen pt-20">
       <div className="max-w-md mx-auto bg-white rounded-lg shadow-lg p-8 mt-12 relative">
         <Toaster position="top-center" reverseOrder={false} />
-
         <h2 className="text-3xl font-bold mb-6 text-primary text-center">
           Register
         </h2>
 
         <form onSubmit={handleSubmit} noValidate>
+          {/* Role Selection */}
           <label className="block mb-2 font-semibold">Register as:</label>
           <div className="flex mb-6 space-x-4">
-            <label className="inline-flex items-center">
-              <input
-                type="radio"
-                name="role"
-                value="student"
-                checked={formData.role === "student"}
-                onChange={handleChange}
-                className="mr-2"
-              />
-              Student
-            </label>
-            <label className="inline-flex items-center">
-              <input
-                type="radio"
-                name="role"
-                value="teacher"
-                checked={formData.role === "teacher"}
-                onChange={handleChange}
-                className="mr-2"
-              />
-              Teacher/Admin
-            </label>
+            {["student", "teacher"].map((role) => (
+              <label key={role} className="inline-flex items-center">
+                <input
+                  type="radio"
+                  name="role"
+                  value={role}
+                  checked={formData.role === role}
+                  onChange={handleChange}
+                  className="mr-2"
+                />
+                {role.charAt(0).toUpperCase() + role.slice(1)}
+              </label>
+            ))}
           </div>
 
+          {/* Name */}
           <label className="block mb-2 font-semibold" htmlFor="name">
             Full Name
           </label>
@@ -116,6 +137,7 @@ export default function RegisterPage() {
             <p className="text-red-500 text-sm mb-3">{errors.name}</p>
           )}
 
+          {/* Email */}
           <label className="block mb-2 font-semibold" htmlFor="email">
             Email
           </label>
@@ -134,6 +156,7 @@ export default function RegisterPage() {
             <p className="text-red-500 text-sm mb-3">{errors.email}</p>
           )}
 
+          {/* Password */}
           <label className="block mb-2 font-semibold" htmlFor="password">
             Password
           </label>
@@ -152,40 +175,61 @@ export default function RegisterPage() {
             <p className="text-red-500 text-sm mb-3">{errors.password}</p>
           )}
 
-          <label className="block mb-2 font-semibold" htmlFor="classOrDept">
-            {formData.role === "student" ? "Class" : "Department"}
-          </label>
-          <input
-            type="text"
-            id="classOrDept"
-            name="classOrDept"
-            value={formData.classOrDept}
-            onChange={handleChange}
-            placeholder={
-              formData.role === "student"
-                ? "Enter your class"
-                : "Enter your department"
-            }
-            className={`w-full p-3 border rounded mb-4 ${
-              errors.classOrDept ? "border-red-500" : "border-gray-300"
-            }`}
-          />
-          {errors.classOrDept && (
-            <p className="text-red-500 text-sm mb-3">{errors.classOrDept}</p>
+          {/* Student Class / Department */}
+          {formData.role === "student" ? (
+            <>
+              <label
+                className="block mb-2 font-semibold"
+                htmlFor="studentClass"
+              >
+                Class
+              </label>
+              <input
+                type="text"
+                id="studentClass"
+                name="studentClass"
+                value={formData.studentClass}
+                onChange={handleChange}
+                placeholder="Enter your class"
+                className={`w-full p-3 border rounded mb-4 ${
+                  errors.studentClass ? "border-red-500" : "border-gray-300"
+                }`}
+              />
+              {errors.studentClass && (
+                <p className="text-red-500 text-sm mb-3">
+                  {errors.studentClass}
+                </p>
+              )}
+            </>
+          ) : (
+            <>
+              <label className="block mb-2 font-semibold" htmlFor="department">
+                Department
+              </label>
+              <input
+                type="text"
+                id="department"
+                name="department"
+                value={formData.department}
+                onChange={handleChange}
+                placeholder="Enter your department"
+                className={`w-full p-3 border rounded mb-4 ${
+                  errors.department ? "border-red-500" : "border-gray-300"
+                }`}
+              />
+              {errors.department && (
+                <p className="text-red-500 text-sm mb-3">{errors.department}</p>
+              )}
+            </>
           )}
 
+          {/* Submit Button */}
           <button
             type="submit"
             className="bg-primary hover:bg-primary/90 text-white rounded py-3 px-6 w-full font-semibold transition-colors duration-200"
           >
             Register
           </button>
-
-          <div className="mt-4 text-center">
-            <Link to="/login" className="text-secondary hover:underline">
-              Already have an account? Login
-            </Link>
-          </div>
         </form>
       </div>
     </div>
