@@ -1,13 +1,27 @@
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import toast, { Toaster } from "react-hot-toast";
 import { useNavigate } from "react-router-dom";
-import { registerUser, loginUser } from "../lib/auth";
+import { registerUser } from "../lib/auth";
 import { useUser } from "../contexts/UserContext";
-import { fetchMe } from "../lib/api";
+import { fetchMe, getAllUsersDepartment } from "../lib/api";
 
 export default function RegisterPage() {
   const navigate = useNavigate();
   const { login } = useUser();
+  const [departments, setDepartment] = useState([]);
+  const [deptLoading, setDeptLoading] = useState(false);
+
+  async function loadDepartments() {
+    setDeptLoading(true);
+    try {
+      const list = await getAllUsersDepartment();
+      setDepartment(list || []);
+    } finally {
+      setDeptLoading(false);
+    }
+  }
+
+  useEffect(() => async () => loadDepartments(), []);
 
   const [formData, setFormData] = useState({
     role: "student",
@@ -57,15 +71,8 @@ export default function RegisterPage() {
         role: userRole,
         studentClass:
           userRole === "STUDENT" ? formData.studentClass : undefined,
-        department: userRole === "TEACHER" ? formData.department : undefined,
+        department: formData.department || undefined,
       });
-
-      // 2️⃣ Auto-login after registration (optional, improves UX)
-      const { accessToken } = await loginUser({
-        email: formData.email,
-        password: formData.password,
-      });
-      localStorage.setItem("accessToken", accessToken);
 
       const me = await fetchMe();
       login({
@@ -83,6 +90,11 @@ export default function RegisterPage() {
       const msg = err?.response?.data?.error || "Registration failed";
       toast.error(msg);
     }
+  }
+
+  function onChangeCategory(e) {
+    const { name, value } = e.target;
+    setFormData((prev) => ({ ...prev, [name]: value }));
   }
 
   function handleChange(e) {
@@ -178,6 +190,28 @@ export default function RegisterPage() {
           {/* Student Class / Department */}
           {formData.role === "student" ? (
             <>
+              <label className="block mb-2 font-semibold" htmlFor="department">
+                Department
+              </label>
+              <select
+                name="department"
+                value={formData.department}
+                onChange={onChangeCategory}
+                className="w-full border rounded px-3 py-2"
+              >
+                <option value="">
+                  {deptLoading ? "Loading Departments..." : "Select Department"}
+                </option>
+                {departments.map((c, index) => (
+                  <option key={index} value={c}>
+                    {c}
+                  </option>
+                ))}
+              </select>
+              {errors.department && (
+                <p className="text-red-500 text-sm mb-3">{errors.department}</p>
+              )}
+
               <label
                 className="block mb-2 font-semibold"
                 htmlFor="studentClass"

@@ -1,29 +1,39 @@
 // src/lib/api.js
 import axios from "axios";
+import { hardLogout } from "./session";
+
+let isLoggingOut = false;
 
 const api = axios.create({
   baseURL: import.meta.env.VITE_API_BASE_URL,
   timeout: 15000,
 });
 
-// Attach token
 api.interceptors.request.use((config) => {
   const token = localStorage.getItem("accessToken");
   if (token) config.headers.Authorization = `Bearer ${token}`;
   return config;
 });
 
-// Global 401 handler
 api.interceptors.response.use(
   (res) => res,
   (err) => {
-    if (err.response?.status === 401) {
-      localStorage.removeItem("accessToken");
-      window.location.href = "/login";
+    const status = err?.response?.status;
+    if ((status === 401 || status === 403) && !isLoggingOut) {
+      isLoggingOut = true;
+      hardLogout();
+      return; // stop chain
     }
     return Promise.reject(err);
   }
 );
+
+// Fetch all users department
+export async function getAllUsersDepartment() {
+  const { data } = await api.get("/api/auth/departments");
+  console.log(data);
+  return data;
+}
 
 // Fetch authenticated user
 export async function fetchMe() {

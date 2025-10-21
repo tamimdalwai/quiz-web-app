@@ -1,9 +1,10 @@
 import React from "react";
-import { BrowserRouter, Routes, Route } from "react-router-dom";
+import { BrowserRouter, Routes, Route, Navigate } from "react-router-dom";
 
 import Layout from "../components/Layout";
 import PrivateRoute from "../components/PrivateRoute";
 import PublicRoute from "../components/PublicRoute";
+import RoleRoute from "../components/RoleRoute";
 
 // Pages
 import HomePage from "../pages/HomePage";
@@ -16,7 +17,9 @@ import QuizPage from "../pages/QuizPage";
 import ResultPage from "../pages/ResultPage";
 import LeaderboardPage from "../pages/LeaderboardPage";
 import ProfilePage from "../pages/ProfilePage";
-import RoleRoute from "../components/RoleRoute";
+import QuizManagePage from "../pages/QuizManagePage";
+import StudentDashboard from "../pages/StudentDashboard";
+import QuizReviewPage from "../pages/QuizReviewPage";
 
 export default function AppRoutes() {
   return (
@@ -32,9 +35,15 @@ export default function AppRoutes() {
         >
           <Route path="/login" element={<LoginPage />} />
           <Route path="/register" element={<RegisterPage />} />
+          <Route path="/" element={<HomePage />} />
+          <Route path="/about" element={<AboutPage />} />
+          <Route path="/contact" element={<ContactPage />} />
+
+          {/* Public catch-all redirect to home */}
+          <Route path="*" element={<Navigate to="/" replace />} />
         </Route>
 
-        {/* Private routes */}
+        {/* Private routes WITH Layout */}
         <Route
           element={
             <PrivateRoute>
@@ -43,7 +52,8 @@ export default function AppRoutes() {
           }
         >
           <Route path="/dashboard" element={<DashboardPage />} />
-          <Route path="/quiz/:quizId" element={<QuizPage />} />
+
+          {/* Teacher/Admin Routes */}
           <Route
             path="/manage/quizzes"
             element={
@@ -52,31 +62,60 @@ export default function AppRoutes() {
               </RoleRoute>
             }
           />
-
           <Route
-            path="/admin/users"
+            path="/teacher/quizzes/:id"
             element={
-              <RoleRoute allowed={["admin"]}>
-                <ProfilePage />
+              <RoleRoute allowed={["teacher", "admin"]}>
+                <QuizManagePage />
               </RoleRoute>
             }
           />
-          <Route path="/result" element={<ResultPage />} />
+
+          {/* Student Routes */}
+          <Route
+            path="/student/dashboard"
+            element={
+              <RoleRoute allowed={["student"]}>
+                <StudentDashboard />
+              </RoleRoute>
+            }
+          />
+          <Route
+            path="/result"
+            element={
+              <RoleRoute allowed={["student", "teacher", "admin"]}>
+                <ResultPage />
+              </RoleRoute>
+            }
+          />
+          <Route
+            path="/quiz/:quizId/review/:attemptId"
+            element={
+              <RoleRoute allowed={["student"]}>
+                <QuizReviewPage />
+              </RoleRoute>
+            }
+          />
+
+          {/* General Authenticated Routes */}
           <Route path="/leaderboard" element={<LeaderboardPage />} />
           <Route path="/profile" element={<ProfilePage />} />
+
+          {/* Private catch-all redirect to dashboard */}
+          <Route path="*" element={<Navigate to="/dashboard" replace />} />
         </Route>
 
-        {/* Optional: Auth-independent pages */}
-        <Route element={<Layout />}>
-          <Route path="/" element={<HomePage />} />
-          <Route path="/about" element={<AboutPage />} />
-          <Route path="/contact" element={<ContactPage />} />
-        </Route>
-
-        {/* Fallback */}
-        <Route element={<Layout />}>
-          <Route path="*" element={<HomePage />} />
-        </Route>
+        {/* QuizPage WITHOUT Layout (fullscreen no nav/footer) */}
+        <Route
+          path="/quiz/:id"
+          element={
+            <PrivateRoute>
+              <RoleRoute allowed={["student"]}>
+                <QuizPage />
+              </RoleRoute>
+            </PrivateRoute>
+          }
+        />
       </Routes>
     </BrowserRouter>
   );

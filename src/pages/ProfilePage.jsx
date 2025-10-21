@@ -4,9 +4,12 @@ import { useUser } from "../contexts/UserContext";
 import { FaCamera } from "react-icons/fa";
 import { fetchMe, updateProfile, uploadProfileImage } from "../lib/api";
 import { quizHistory } from "../data/dummyData";
+import { useNavigate } from "react-router-dom";
+import { Toaster, toast } from "react-hot-toast";
 
 export default function ProfilePage() {
   const { user, updateUser } = useUser();
+  const navigate = useNavigate();
 
   const [editing, setEditing] = useState(false);
   const [formData, setFormData] = useState({
@@ -19,14 +22,13 @@ export default function ProfilePage() {
     image: user?.profilePictureBase64 || "",
   });
 
-  // Fetch profile on first load or when context is empty
+  // Fetch profile data when the component initializes
   useEffect(() => {
     let ignore = false;
     async function loadProfile() {
       try {
-        const data = await fetchMe(); // { id, name, email, role, studentClass, department, profilePictureBase64 }
+        const data = await fetchMe();
         if (!ignore) {
-          // Normalize role to lowercase for UI logic
           updateUser({
             ...data,
             role: data.role?.toLowerCase?.(),
@@ -35,7 +37,7 @@ export default function ProfilePage() {
             name: data.name || "",
             email: data.email || "",
             classOrDepartment:
-              (data.role === "STUDENT" || data.role === "student")
+              data.role === "STUDENT" || data.role === "student"
                 ? data.studentClass || ""
                 : data.department || "",
             image: data.profilePictureBase64 || "",
@@ -72,12 +74,12 @@ export default function ProfilePage() {
       }));
     } catch (err) {
       console.error("Image upload failed:", err);
+      toast.error("Failed to upload profile picture!");
     }
   };
 
   const handleSave = async () => {
     try {
-      // Build a plain object; FormData is constructed inside api.updateProfile
       const payload = {
         name: formData.name,
         email: formData.email,
@@ -85,23 +87,29 @@ export default function ProfilePage() {
           ? { studentClass: formData.classOrDepartment }
           : { department: formData.classOrDepartment }),
       };
+
       const updated = await updateProfile(payload);
+
       updateUser({
         ...updated,
         role: updated.role?.toLowerCase?.(),
       });
+
       setFormData({
         name: updated.name || "",
         email: updated.email || "",
         classOrDepartment:
-          (updated.role === "STUDENT" || updated.role === "student")
+          updated.role === "STUDENT" || updated.role === "student"
             ? updated.studentClass || ""
             : updated.department || "",
         image: updated.profilePictureBase64 || "",
       });
+
       setEditing(false);
+      toast.success("Profile updated successfully!");
     } catch (err) {
       console.error("Failed to update profile:", err);
+      toast.error("Profile update failed. Please try again!");
     }
   };
 
@@ -115,7 +123,7 @@ export default function ProfilePage() {
       : "?";
 
   return (
-    <div className="max-w-4xl mx-auto bg-white rounded-lg shadow-md p-8 mt-8">
+    <div className="max-w-4xl mx-auto bg-white rounded-lg shadow-md p-8 mt-8 relative">
       <h1 className="text-3xl font-bold mb-6">Profile</h1>
 
       <div className="mb-6 border-b pb-6 flex items-center space-x-6">
@@ -131,24 +139,34 @@ export default function ProfilePage() {
               {getInitials(formData.name)}
             </span>
           )}
-          <label className="absolute bottom-1 right-10 bg-primary/50 p-2 rounded-full cursor-pointer hover:bg-primary/80 transition-colors duration-200">
-            <FaCamera className="text-white" />
-            <input
-              type="file"
-              accept="image/*"
-              onChange={handleImageChange}
-              className="hidden"
-            />
-          </label>
+          {editing && (
+            <label className="absolute bottom-1 right-10 bg-primary/50 p-2 rounded-full cursor-pointer hover:bg-primary/80 transition-colors duration-200">
+              <FaCamera className="text-white" />
+              <input
+                type="file"
+                accept="image/*"
+                onChange={handleImageChange}
+                className="hidden"
+              />
+            </label>
+          )}
         </div>
 
         {!editing && (
-          <button
-            onClick={() => setEditing(true)}
-            className="bg-primary text-white px-4 py-2 rounded hover:bg-primary/90"
-          >
-            Edit Profile
-          </button>
+          <div className="flex items-center space-x-3">
+            <button
+              onClick={() => setEditing(true)}
+              className="bg-primary text-white px-4 py-2 rounded hover:bg-primary/90"
+            >
+              Edit Profile
+            </button>
+            <button
+              onClick={() => navigate(-1)}
+              className="bg-gray-300 text-gray-800 px-4 py-2 rounded hover:bg-gray-400"
+            >
+              Back
+            </button>
+          </div>
         )}
       </div>
 
