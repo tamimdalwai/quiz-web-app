@@ -136,7 +136,7 @@ export default function AdminDashboard() {
             <div className="text-3xl font-bold text-blue-600">
               {metrics.totalUsers}
             </div>
-            <div className="text-gray-600 mt-1">Total Users</div>
+            <div className="text-gray-600 mt-1">Total Students</div>
           </button>
 
           {/* Total Quizzes -> Quizzes view */}
@@ -192,12 +192,6 @@ export default function AdminDashboard() {
             {view === "quizzes" && "Quizzes"}
             {view === "attempts" && "Quiz Attempts"}
           </h2>
-
-          {(view === "users" || view === "teachers") && (
-            <button className="bg-accent text-white px-4 py-2 rounded hover:bg-accent/90 transition-colors">
-              Add New User
-            </button>
-          )}
         </div>
 
         {/* Attempts filter bar */}
@@ -393,7 +387,7 @@ export default function AdminDashboard() {
 
               {/* Attempts table */}
               {view === "attempts" && (
-                <table className="w-full">
+                <table className="w-full mb-10">
                   <thead className="bg-gray-50">
                     <tr>
                       <th className="px-4 py-3 text-left">User</th>

@@ -3,7 +3,6 @@ import React, { useEffect, useState } from "react";
 import { useUser } from "../contexts/UserContext";
 import { FaCamera } from "react-icons/fa";
 import { fetchMe, updateProfile, uploadProfileImage } from "../lib/api";
-import { quizHistory } from "../data/dummyData";
 import { useNavigate } from "react-router-dom";
 import { Toaster, toast } from "react-hot-toast";
 
@@ -237,62 +236,6 @@ export default function ProfilePage() {
               {formData.classOrDepartment || "-"}
             </p>
           </>
-        )}
-      </div>
-
-      {/* Quiz History */}
-      <div className="mt-8">
-        <h2 className="text-xl font-semibold mb-4">Quiz History</h2>
-        {quizHistory.length === 0 ? (
-          <p className="text-gray-500">No quizzes attempted yet.</p>
-        ) : (
-          <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-6">
-            {quizHistory.map((quiz) => (
-              <div
-                key={quiz.id}
-                className="bg-white rounded-xl shadow-md p-4 hover:shadow-lg transition-shadow duration-300 flex flex-col justify-between"
-              >
-                <div>
-                  <h3 className="text-lg font-semibold mb-2">{quiz.title}</h3>
-                  <p className="text-gray-600 mb-1">
-                    <strong>Date:</strong>{" "}
-                    {new Date(quiz.date).toLocaleDateString()}
-                  </p>
-                  <p className="text-gray-600">
-                    <strong>Score:</strong>{" "}
-                    <span
-                      className={`font-bold ${
-                        quiz.score >= 80
-                          ? "text-green-600"
-                          : quiz.score >= 50
-                          ? "text-yellow-600"
-                          : "text-red-600"
-                      }`}
-                    >
-                      {quiz.score}%
-                    </span>
-                  </p>
-                </div>
-                <div className="mt-3">
-                  <div
-                    className="w-full h-2 rounded-full bg-gray-200 overflow-hidden"
-                    title={`${quiz.score}%`}
-                  >
-                    <div
-                      className={`h-full rounded-full ${
-                        quiz.score >= 80
-                          ? "bg-green-500"
-                          : quiz.score >= 50
-                          ? "bg-yellow-500"
-                          : "bg-red-500"
-                      }`}
-                      style={{ width: `${quiz.score}%` }}
-                    ></div>
-                  </div>
-                </div>
-              </div>
-            ))}
-          </div>
         )}
       </div>
     </div>
